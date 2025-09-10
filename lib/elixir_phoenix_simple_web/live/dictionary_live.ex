@@ -1,5 +1,6 @@
 defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
   use ElixirPhoenixSimpleWeb, :live_view
+  alias ElixirPhoenixSimple.ArabicRootExtractor
   
   def mount(_params, _session, socket) do
     {:ok, 
@@ -7,17 +8,34 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
       |> assign(:entries, [])
       |> assign(:expanded_entries, MapSet.new())
       |> assign(:theme, "light")
+      |> assign(:search_mode, "smart")
+      |> assign(:search_status, nil)
+      |> assign(:root_suggestions, [])
+      |> assign(:original_query, "")
+      |> assign(:highlight_term, nil)
     }
   end
 
   def handle_event("search", %{"query" => query}, socket) do
-    entries = if String.trim(query) != "" do
-      search_dictionary(String.trim(query))
+    query = String.trim(query)
+    
+    {entries, status, suggestions, highlight} = if query != "" do
+      case socket.assigns.search_mode do
+        "smart" -> smart_search_with_suggestions(query)
+        mode -> {search_dictionary(query, mode), nil, [], nil}
+      end
     else
-      []
+      {[], nil, [], nil}
     end
     
-    {:noreply, assign(socket, :entries, entries)}
+    {:noreply, 
+      socket
+      |> assign(:entries, entries)
+      |> assign(:search_status, status)
+      |> assign(:root_suggestions, suggestions)
+      |> assign(:original_query, query)
+      |> assign(:highlight_term, highlight)
+    }
   end
 
   def handle_event("toggle_expand", %{"entry-id" => entry_id}, socket) do
@@ -36,6 +54,26 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
   def handle_event("toggle_theme", _params, socket) do
     new_theme = if socket.assigns.theme == "light", do: "dark", else: "light"
     {:noreply, assign(socket, :theme, new_theme)}
+  end
+
+  def handle_event("toggle_search_mode", _params, socket) do
+    modes = ["smart", "root", "content"]
+    current_index = Enum.find_index(modes, &(&1 == socket.assigns.search_mode)) || 0
+    new_mode = Enum.at(modes, rem(current_index + 1, length(modes)))
+    {:noreply, assign(socket, :search_mode, new_mode)}
+  end
+
+  def handle_event("search_root", %{"root" => root}, socket) do
+    entries = search_dictionary(root, "root")
+    status = "تم البحث عن الجذر: #{root}"
+    
+    {:noreply,
+      socket
+      |> assign(:entries, entries)
+      |> assign(:search_status, status)
+      |> assign(:root_suggestions, [])
+      |> assign(:highlight_term, nil)
+    }
   end
 
   def render(assigns) do
@@ -76,7 +114,12 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
             <input
               name="query"
               type="text"
-              placeholder="ابحث في الجذور العربية..."
+              placeholder={case @search_mode do
+                "smart" -> "اكتب أي كلمة عربية..."
+                "root" -> "ابحث في الجذور العربية..."
+                "content" -> "ابحث في محتوى المعجم..."
+                _ -> "ابحث..."
+              end}
               class={["w-full px-6 py-3 text-lg rounded-full border-2 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/30 text-right", @theme_classes.input_bg, @theme_classes.input_text, @theme_classes.input_border]}
               phx-debounce="300"
               dir="rtl"
@@ -84,16 +127,41 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
             />
           </form>
           
+          <!-- Search Mode Toggle Button -->
+          <button 
+            phx-click="toggle_search_mode"
+            class="ml-4 p-2 rounded-full bg-gray-700 hover:bg-gray-600 text-white transition-colors"
+            title={case @search_mode do
+              "smart" -> "البحث الذكي (استخراج الجذر تلقائياً)"
+              "root" -> "البحث في الجذور فقط"
+              "content" -> "البحث في المحتوى"
+              _ -> "تبديل وضع البحث"
+            end}
+            style="font-family: 'Noto Naskh Arabic', serif; font-size: 0.8rem;"
+          >
+            <%= case @search_mode do %>
+              <% "smart" -> %>
+                <span>ذكي</span>
+              <% "root" -> %>
+                <span>جذر</span>
+              <% "content" -> %>
+                <span>محتوى</span>
+              <% _ -> %>
+                <span>بحث</span>
+            <% end %>
+          </button>
+          
           <!-- Theme Toggle Button -->
           <button 
             phx-click="toggle_theme"
             class="ml-4 p-2 rounded-full bg-gray-700 hover:bg-gray-600 text-white transition-colors"
             title={if @theme == "light", do: "تبديل إلى الوضع المظلم", else: "تبديل إلى الوضع المضيء"}
+            style="font-family: 'Noto Naskh Arabic', serif; font-size: 0.8rem;"
           >
             <%= if @theme == "light" do %>
-              🌙
+              مظلم
             <% else %>
-              ☀️
+              مضيء
             <% end %>
           </button>
         </div>
@@ -102,6 +170,35 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
       <!-- Body with Results (with padding for fixed header) -->
       <main class="flex-grow pt-32 pb-20 px-4">
         <div class="max-w-4xl mx-auto">
+          <!-- Root Suggestions -->
+          <div :if={@root_suggestions != []} class={["mb-4 p-3 rounded-lg text-center", 
+            if(@theme == "dark", do: "bg-gray-700 text-gray-200", else: "bg-blue-50 text-blue-800")]}>
+            <p class="mb-2" style="font-family: 'Noto Naskh Arabic', serif;"> 
+              لم يتم العثور على الجذر لـ "<%= @original_query %>" ولكن هذه جذور محتملة:
+            </p>
+            <div class="flex flex-wrap justify-center gap-2">
+              <%= for {root, index} <- Enum.with_index(@root_suggestions) do %>
+                <%= if index > 0 do %>
+                  <span class="text-gray-400"> | </span>
+                <% end %>
+                <button 
+                  phx-click="search_root" 
+                  phx-value-root={root}
+                  class="text-blue-600 hover:text-blue-800 underline font-medium"
+                  style="font-family: 'Noto Naskh Arabic', serif;"
+                >
+                  <%= root %>
+                </button>
+              <% end %>
+            </div>
+          </div>
+          
+          <!-- Search Status Message -->
+          <div :if={@search_status} class={["mb-4 p-3 rounded-lg text-center", 
+            if(@theme == "dark", do: "bg-gray-700 text-gray-200", else: "bg-blue-50 text-blue-800")]}>
+            <%= @search_status %>
+          </div>
+          
           <div class="space-y-4">
             <div :if={@entries == []} class={["text-center py-12", @theme_classes.empty_text]}>
               <div class="text-6xl mb-4">📚</div>
@@ -134,9 +231,9 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
           
           <div class={["text-right leading-relaxed", @theme_classes.card_text]} style="font-family: 'Noto Naskh Arabic', 'Amiri', serif; font-size: 1.1rem; line-height: 2;">
             <%= if MapSet.member?(@expanded_entries, entry.id) do %>
-              <div class="whitespace-pre-wrap"><%= entry.content %></div>
+              <div class="whitespace-pre-wrap"><%= highlight_content(entry.content, @highlight_term) %></div>
             <% else %>
-              <%= String.slice(entry.content, 0, 400) %>
+              <%= highlight_content(String.slice(entry.content, 0, 400), @highlight_term) %>
               <span :if={String.length(entry.content) > 400} class="text-gray-600">...</span>
             <% end %>
           </div>
@@ -170,34 +267,95 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
     """
   end
 
-  # Real database search using all 9,010 entries from Lisan Al-Arab
-  defp search_dictionary(query) when is_binary(query) do
+  # Smart search with root extraction and suggestions
+  defp smart_search_with_suggestions(query) when is_binary(query) do
+    # Extract possible roots
+    possible_roots = ArabicRootExtractor.extract_root(query)
+    special_roots = ArabicRootExtractor.extract_special_patterns(query)
+    all_candidates = Enum.uniq(special_roots ++ possible_roots ++ [query])
+    
+    # Try to find matches for each candidate root
+    root_results = all_candidates
+    |> Enum.flat_map(fn candidate ->
+      results = search_real_database(candidate, "root")
+      if results != [], do: [{candidate, results}], else: []
+    end)
+    
+    case root_results do
+      [{found_root, results}] when found_root == query ->
+        # Direct match found
+        {results, nil, [], nil}
+        
+      [{found_root, results}] ->
+        # Single root match found (different from query)
+        status = "تم البحث عن الجذر: #{found_root}"
+        {results, status, [], nil}
+        
+      multiple when length(multiple) > 1 ->
+        # Multiple possible roots found - use the first one but show all as suggestions
+        [{first_root, first_results} | _] = multiple
+        found_roots = Enum.map(multiple, &elem(&1, 0))
+        status = "تم العثور على عدة جذور محتملة، تم عرض نتائج: #{first_root}"
+        {first_results, status, Enum.drop(found_roots, 1), nil}
+        
+      [] ->
+        # No root matches found - show suggestions or search content
+        if length(all_candidates) > 1 do
+          # Show root suggestions
+          {[], nil, Enum.take(all_candidates, 5), nil}
+        else
+          # Search in content and highlight
+          content_results = search_real_database(query, "content")
+          if content_results != [] do
+            status = "لم يتم العثور على الجذر، يتم عرض النتائج من المحتوى"
+            {content_results, status, [], query}
+          else
+            {[], "لم يتم العثور على نتائج للكلمة: #{query}", [], nil}
+          end
+        end
+    end
+  end
+  
+  # Basic search for specific mode
+  defp search_dictionary(query, mode) when is_binary(query) do
     query = String.trim(query)
     
     case query do
       "" -> 
         []
       q when byte_size(q) >= 1 ->
-        search_real_database(q)
+        search_real_database(q, mode)
     end
   end
 
-  defp search_real_database(query) do
+  defp search_real_database(query, mode) do
     db_path = System.get_env("DATABASE_PATH") || Path.join([File.cwd!(), "lisan_arab_merged.sqlite"])
     
     case Exqlite.Sqlite3.open(db_path) do
       {:ok, conn} ->
         try do
-          # Search in root words only for precise dictionary lookup
-          sql = """
-          SELECT id, root, content, letters, letter_meanings 
-          FROM lisan 
-          WHERE root LIKE ? 
-          AND root != ''
-          AND root IS NOT NULL
-          ORDER BY LENGTH(root), root
-          LIMIT 20
-          """
+          # Search based on mode: root for precise lookup, content for full-text search
+          sql = if mode == "content" do
+            """
+            SELECT id, root, content, letters, letter_meanings 
+            FROM lisan 
+            WHERE content LIKE ? 
+            AND content != ''
+            AND content IS NOT NULL
+            ORDER BY LENGTH(root), root
+            LIMIT 20
+            """
+          else
+            """
+            SELECT id, root, content, letters, letter_meanings 
+            FROM lisan 
+            WHERE root LIKE ? 
+            AND root != ''
+            AND root IS NOT NULL
+            ORDER BY LENGTH(root), root
+            LIMIT 20
+            """
+          end
           
           search_pattern = "%#{query}%"
           
@@ -293,4 +451,17 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
   end
 
   defp parse_letter_meanings(_), do: {:error, ""}
+  
+  # Helper function to highlight search terms in content
+  defp highlight_content(content, nil), do: Phoenix.HTML.raw(content)
+  defp highlight_content(content, term) when is_binary(term) do
+    highlighted = String.replace(
+      content, 
+      term, 
+      "<mark style='background-color: yellow; padding: 2px; border-radius: 2px;'>#{term}</mark>",
+      global: true
+    )
+    Phoenix.HTML.raw(highlighted)
+  end
+  defp highlight_content(content, _), do: Phoenix.HTML.raw(content)
 end

@@ -18,7 +18,9 @@
       "Bash(fly volumes list:*)",
       "Bash(fly volumes destroy:*)",
       "Bash(git init:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(gh repo create:*)"
     ],
     "deny": [],
     "ask": []

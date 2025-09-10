@@ -1,0 +1,41 @@
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
+
+/* Typography System */
+@layer utilities {
+  /* Arabic Typography */
+  .font-arabic-heading {
+    font-family: 'Lalezar', 'Aref Ruqaa', serif;
+  }
+  
+  .font-arabic-body {
+    font-family: 'Scheherazade New', 'Readex Pro', 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', serif;
+  }
+  
+  .font-arabic-casual {
+    font-family: 'Marhey', serif;
+  }
+  
+  /* Latin Typography */
+  .font-latin-heading {
+    font-family: 'Oswald', 'Roboto Condensed', sans-serif;
+  }
+  
+  .font-latin-heading-display {
+    font-family: 'Oi', cursive;
+  }
+  
+  .font-latin-body {
+    font-family: 'Roboto Flex', sans-serif;
+  }
+  
+  .font-latin-cursive {
+    font-family: 'Edu NSW ACT Hand Cursive', cursive;
+  }
+  
+  /* Monospace Typography */
+  .font-mono-custom {
+    font-family: 'Cascadia Code', 'Cascadia Mono', 'Ubuntu Mono', monospace;
+  }
+}

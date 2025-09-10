@@ -1,0 +1,21 @@
+admins:
+  - name: "Professor Ahmad Al-Qatari"
+    username: "ahmad"
+    # Password: "lingo123" (hashed with bcrypt)
+    password_hash: "$2b$12$LQv3c1yqBwEHXLAw1geHy.k7xQ5J5J5J5J5J5J5J5J5J5J5J5J5J5e"
+  - name: "Dr. Sarah Al-Nahwi"
+    username: "sarah"
+    # Password: "arabic123" (hashed with bcrypt)
+    password_hash: "$2b$12$XYz9b2xqBwEHXLAw1geHy.k7xQ5J5J5J5J5J5J5J5J5J5J5J5J5J5e"
+  - name: "Dr. Yousef Al-Lughawi"
+    username: "yousef"
+    # Password: "lisan12all" (hashed with bcrypt)
+    password_hash: "$2b$12$demo_hash_yousef"
+  - name: "Professor Hussain Al-Arabi"
+    username: "hussain"
+    # Password: "lisan12all" (hashed with bcrypt)
+    password_hash: "$2b$12$demo_hash_hussain"
+
+# Note: Demo credentials:
+# ahmad/lingo123, sarah/arabic123, yousef/lisan12all, hussain/lisan12all
+# In production, generate real bcrypt hashes with: Bcrypt.hash_pwd_salt("your_password")

@@ -112,47 +112,20 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
     <div class={["min-h-screen flex flex-col", @theme_classes.bg]} dir="rtl">
       <!-- Fixed Header with Search and Buttons -->
       <header class="fixed top-0 left-0 right-0 z-50 bg-gray-800 shadow-lg">
-        <div class="max-w-6xl mx-auto px-4 py-4 flex items-center gap-4" dir="rtl">
-          <!-- Arabic Buttons on the Right -->
-          <div class="flex gap-2 shrink-0">
-            <!-- Theme Toggle Button -->
-            <button 
-              phx-click="toggle_theme"
-              class="px-3 py-2 rounded-full bg-gray-700 hover:bg-gray-600 text-white transition-colors text-sm"
-              title={if @theme == "light", do: "تبديل إلى الوضع المظلم", else: "تبديل إلى الوضع المضيء"}
-              style="font-family: 'Noto Naskh Arabic', serif;"
-            >
-              <%= if @theme == "light" do %>
-                مظلم
-              <% else %>
-                مضيء
-              <% end %>
-            </button>
-            
-            <!-- Search Mode Toggle Button -->
-            <button 
-              phx-click="toggle_search_mode"
-              class="px-3 py-2 rounded-full bg-gray-700 hover:bg-gray-600 text-white transition-colors text-sm"
-              title={case @search_mode do
-                "smart" -> "البحث الذكي (استخراج الجذر تلقائياً)"
-                "root" -> "البحث في الجذور فقط"
-                "content" -> "البحث في المحتوى"
-                _ -> "تبديل وضع البحث"
-              end}
-              style="font-family: 'Noto Naskh Arabic', serif;"
-            >
-              <%= case @search_mode do %>
-                <% "smart" -> %>
-                  <span>ذكي</span>
-                <% "root" -> %>
-                  <span>جذر</span>
-                <% "content" -> %>
-                  <span>محتوى</span>
-                <% _ -> %>
-                  <span>بحث</span>
-              <% end %>
-            </button>
-          </div>
+        <div class="max-w-6xl mx-auto px-4 py-4 flex items-center gap-4">
+          <!-- Theme Toggle Button on the Left -->
+          <button 
+            phx-click="toggle_theme"
+            class="px-3 py-2 rounded-full bg-gray-700 hover:bg-gray-600 text-white transition-colors text-sm"
+            title={if @theme == "light", do: "تبديل إلى الوضع المظلم", else: "تبديل إلى الوضع المضيء"}
+            style="font-family: 'Noto Naskh Arabic', serif;"
+          >
+            <%= if @theme == "light" do %>
+              مظلم
+            <% else %>
+              مضيء
+            <% end %>
+          </button>
           
           <!-- Search Form -->
           <form phx-change="search" phx-submit="search" class="flex-grow">
@@ -172,6 +145,30 @@ defmodule ElixirPhoenixSimpleWeb.DictionaryLive do
               style="font-family: 'Noto Naskh Arabic', serif;"
             />
           </form>
+          
+          <!-- Search Mode Toggle Button on the Right -->
+          <button 
+            phx-click="toggle_search_mode"
+            class="px-3 py-2 rounded-full bg-gray-700 hover:bg-gray-600 text-white transition-colors text-sm"
+            title={case @search_mode do
+              "smart" -> "البحث الذكي (استخراج الجذر تلقائياً)"
+              "root" -> "البحث في الجذور فقط"
+              "content" -> "البحث في المحتوى"
+              _ -> "تبديل وضع البحث"
+            end}
+            style="font-family: 'Noto Naskh Arabic', serif;"
+          >
+            <%= case @search_mode do %>
+              <% "smart" -> %>
+                <span>ذكي</span>
+              <% "root" -> %>
+                <span>جذر</span>
+              <% "content" -> %>
+                <span>محتوى</span>
+              <% _ -> %>
+                <span>بحث</span>
+            <% end %>
+          </button>
         </div>
       </header>
 
